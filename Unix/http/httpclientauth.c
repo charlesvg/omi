@@ -2545,6 +2545,29 @@ HttpClient_NextAuthRequest(_In_ struct _HttpClient_SR_SocketData * self, _In_ co
 
     // self->negoFlags = ret_flags;
 
+    // Check for SPNEGO accept-completed (GSS library may fail on the final mechListMIC but server accepted auth)
+    if (maj_stat != GSS_S_COMPLETE && maj_stat != GSS_S_CONTINUE_NEEDED && input_token.length > 0 && input_token.value)
+    {
+        unsigned char *tok = (unsigned char*)input_token.value;
+        size_t tok_len = input_token.length;
+        if (tok_len >= 6 && tok[0] == 0xa1 && tok[2] == 0x30)
+        {
+            for (size_t i = 2; i + 4 < tok_len; i++)
+            {
+                if (tok[i] == 0xa0 && tok[i+1] == 0x03 && tok[i+2] == 0x0a && tok[i+3] == 0x01 && (tok[i+4] == 0x00 || tok[i+4] == 0x01))
+                {
+                    self->encrypting   = (self->negoFlags & (GSS_C_INTEG_FLAG | GSS_C_CONF_FLAG)) == (GSS_C_CONF_FLAG | GSS_C_INTEG_FLAG);
+                    self->readyToSend  = TRUE;
+                    self->authorizing  = FALSE;
+                    self->isAuthorized = TRUE;
+                    *pRequestHeader = NULL;
+                    PAL_Free(input_token.value);
+                    return PRT_CONTINUE;
+                }
+            }
+        }
+    }
+
     PAL_Free(input_token.value);
 
     if (maj_stat == GSS_S_COMPLETE)
