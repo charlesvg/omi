@@ -3,6 +3,21 @@
 [![Test workflow](https://github.com/jborean93/omi/actions/workflows/ci.yml/badge.svg)](https://github.com/jborean93/omi/actions/workflows/ci.yml)
 [![PowerShell Gallery](https://img.shields.io/powershellgallery/dt/PSWSMan.svg)](https://www.powershellgallery.com/packages/PSWSMan)
 
+## SPNEGO Accept-Completed Fix (branch: `fix/spnego-accept-detection`)
+
+When using Negotiate auth with the `gss-ntlmssp` GSS NTLMSSP plugin on Linux, `gss_init_sec_context` fails on the server's final SPNEGO token because the plugin cannot verify the `mechListMIC` in the `NegTokenResp`. Despite this error, the server has already accepted authentication (`negResult=0`). This fix detects the accept-completed status by scanning the input token for the ASN.1 sequence `a0 03 0a 01 00` and treats auth as complete.
+
+**File changed**: `Unix/http/httpclientauth.c` — after `gss_init_sec_context` returns an error, before `PAL_Free(input_token.value)`.
+
+**To build and deploy**:
+```sh
+cd Unix
+./configure
+make -j
+# Copy lib to PSWSMan module directory
+cp output/lib/libmi.so ~/.local/share/powershell/Modules/PSWSMan/<version>/bin/<flavor>/libmi.so
+```
+
 This is a fork of Microsoft [OMI](https://github.com/microsoft/omi) repository.
 Read more about this fork in my blog post [Wacky WSMan on Linux](https://www.bloggingforlogging.com/2020/08/21/wacky-wsman-on-linux/).
 
